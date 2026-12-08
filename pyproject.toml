@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "impulsewatch"
+version = "1.0.0"
+description = "Official zero-dependency Python 3.9+ SDK for ImpulseWatch uptime monitoring, cron heartbeats, maintenance windows, and signed webhooks."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+  { name = "Practical Objects, LLC dba Impulse Hosting", email = "support@impulsehosting.com" },
+]
+dependencies = []
+keywords = ["impulsewatch", "monitoring", "uptime", "heartbeat", "cron", "webhooks", "observability", "sdk"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: System :: Monitoring",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://impulsewatch.io"
+Documentation = "https://docs.impulsewatch.io/developers/sdks"
+Repository = "https://github.com/ImpulseHosting/impulsewatch-python"
+Issues = "https://github.com/ImpulseHosting/impulsewatch-python/issues"
+
+[tool.setuptools.packages.find]
+include = ["impulsewatch*"]
+
+[tool.setuptools.package-data]
+impulsewatch = ["py.typed"]
