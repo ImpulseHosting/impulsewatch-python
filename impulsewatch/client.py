@@ -59,6 +59,27 @@ def _safe_segment(value: str, label: str = "id") -> str:
     return urllib.parse.quote(clean, safe="")
 
 
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Strip Authorization headers when following a cross-origin redirect (Mythos §5)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is None:
+            return None
+        old_parts = urllib.parse.urlsplit(req.full_url)
+        new_parts = urllib.parse.urlsplit(new_req.full_url)
+        if (old_parts.scheme.lower(), old_parts.netloc.lower()) != (
+            new_parts.scheme.lower(),
+            new_parts.netloc.lower(),
+        ):
+            new_req.remove_header("Authorization")
+            new_req.remove_header("authorization")
+        return new_req
+
+
+_SAFE_URL_OPENER = urllib.request.build_opener(_SafeRedirectHandler())
+
+
 class ImpulseWatch:
     """ImpulseWatch REST API, Heartbeat/Cron monitor, and Maintenance Window client."""
 
@@ -88,7 +109,7 @@ class ImpulseWatch:
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Accept": "application/json",
-            "User-Agent": "impulsewatch-python-sdk/1.0.0",
+            "User-Agent": "impulsewatch-python-sdk/1.0.1",
         }
         data = None
         if body is not None:
@@ -105,7 +126,7 @@ class ImpulseWatch:
             resp_cm = (
                 self._opener(req, self.timeout)
                 if self._opener is not None
-                else urllib.request.urlopen(req, timeout=self.timeout)
+                else _SAFE_URL_OPENER.open(req, timeout=self.timeout)
             )
             with resp_cm as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
@@ -150,7 +171,7 @@ class ImpulseWatch:
         req = urllib.request.Request(
             url,
             data=b"",
-            headers={"User-Agent": "impulsewatch-python-sdk/1.0.0"},
+            headers={"User-Agent": "impulsewatch-python-sdk/1.0.1"},
             method="POST",
         )
         self._send(req)

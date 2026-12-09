@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "impulsewatch"
-version = "1.0.0"
+version = "1.0.1"
 description = "Official zero-dependency Python 3.9+ SDK for ImpulseWatch uptime monitoring, cron heartbeats, maintenance windows, and signed webhooks."
 readme = "README.md"
 requires-python = ">=3.9"
