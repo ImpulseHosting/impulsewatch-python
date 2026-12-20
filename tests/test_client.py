@@ -75,6 +75,74 @@ class ImpulseWatchPythonSdkTests(unittest.TestCase):
         with self.assertRaises(ImpulseWatchError):
             watch.list_monitors()
 
+    def test_intelligence_methods(self) -> None:
+        calls = []
+
+        def fake_opener(req, timeout):
+            body = json.loads(req.data.decode("utf-8")) if req.data else None
+            calls.append((req.get_method(), req.full_url, body))
+            return _FakeResponse(b'{"ok":true}')
+
+        watch = ImpulseWatch(api_key="iw_py_ai", opener=fake_opener)
+        watch.get_intelligence_status()
+        watch.list_anomalies(status="open", kind="tls_drift", limit=15)
+        watch.list_briefs(incident_id="inc_2", limit=5)
+        watch.analyze({"incident_id": "inc_2"})
+        watch.record_deploy({"service_name": "api", "commit_sha": "def5678"})
+        watch.audit_setup({"configs": [{"name": "Dockerfile", "content": "FROM alpine"}]})
+
+        self.assertEqual(len(calls), 6)
+        self.assertEqual(calls[0][:2], ("GET", "https://api.impulsewatch.io/v1/intelligence/status"))
+        self.assertIn("/v1/anomalies?", calls[1][1])
+        self.assertIn("kind=tls_drift", calls[1][1])
+        self.assertIn("incident_id=inc_2", calls[2][1])
+        self.assertEqual(calls[3][0], "POST")
+        self.assertEqual(calls[3][2]["trigger_source"], "sdk_python")
+        self.assertEqual(calls[4][1], "https://api.impulsewatch.io/v1/deploys")
+        self.assertEqual(calls[5][1], "https://api.impulsewatch.io/v1/intelligence/audit-setup")
+        self.assertEqual(calls[5][2]["trigger_source"], "sdk_python")
+
+    def test_heartbeat_fail_start_and_contract_endpoints(self) -> None:
+        calls = []
+
+        def fake_opener(req, timeout):
+            calls.append((
+                req.get_method(),
+                req.full_url,
+                req.get_header("Content-type"),
+                req.data.decode("utf-8") if req.data else "",
+            ))
+            return _FakeResponse(b'{"id":"mw_1","name":"Deploy v2"}')
+
+        watch = ImpulseWatch(api_key="iw_py_contract", opener=fake_opener)
+        watch.ping_heartbeat("hb_py_1", status="fail", message="oom killed")
+        watch.ping_heartbeat("hb_py_1", status="start")
+        watch.create_maintenance_window(
+            name="Deploy v2",
+            starts_at="2026-12-20T06:00:00Z",
+            ends_at="2026-12-20T06:30:00Z",
+        )
+        watch.create_maintenance_window(
+            title="Legacy Title",
+            starts_at="2026-12-20T07:00:00Z",
+            ends_at="2026-12-20T07:15:00Z",
+        )
+        watch.list_audit_logs(limit=25, category="changes", q="monitor")
+        watch.list_audit_logs(limit=10, action="monitor.created")
+
+        self.assertEqual(calls[0][1], "https://hb.impulsewatch.io/ping/hb_py_1/fail")
+        self.assertEqual(calls[0][2], "text/plain; charset=utf-8")
+        self.assertEqual(calls[0][3], "oom killed")
+        self.assertEqual(calls[1][1], "https://hb.impulsewatch.io/ping/hb_py_1/start")
+        self.assertEqual(json.loads(calls[2][3])["name"], "Deploy v2")
+        self.assertNotIn("title", json.loads(calls[2][3]))
+        self.assertEqual(json.loads(calls[3][3])["name"], "Legacy Title")
+        self.assertIn("/v1/audit-log?", calls[4][1])
+        self.assertIn("category=changes", calls[4][1])
+        self.assertIn("q=monitor", calls[4][1])
+        self.assertIn("/v1/audit-log?", calls[5][1])
+        self.assertIn("q=monitor.created", calls[5][1])
+
 
 if __name__ == "__main__":
     unittest.main()

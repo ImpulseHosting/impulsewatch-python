@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable, Dict, Iterator, List, Optional, TypeVar, Union
 
+__version__ = "1.1.0"
 DEFAULT_API_BASE_URL = "https://api.impulsewatch.io"
 DEFAULT_HEARTBEAT_BASE_URL = "https://hb.impulsewatch.io"
 _SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{1,128}$")
@@ -109,7 +110,7 @@ class ImpulseWatch:
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Accept": "application/json",
-            "User-Agent": "impulsewatch-python-sdk/1.0.1",
+            "User-Agent": f"impulsewatch-python-sdk/{__version__}",
         }
         data = None
         if body is not None:
@@ -154,24 +155,33 @@ class ImpulseWatch:
         self,
         token: str,
         *,
-        status: str = "ok",
+        status: Union[str, int] = "ok",
         duration_ms: Optional[int] = None,
         message: Optional[str] = None,
     ) -> Dict[str, Any]:
         safe_token = _safe_segment(token, "heartbeat token")
+        raw_status = str(status if status is not None else "ok").strip().lower()
+        suffix = ""
+        if raw_status in ("fail", "start", "log"):
+            suffix = f"/{raw_status}"
+        elif raw_status.isdigit():
+            code = int(raw_status)
+            if 1 <= code <= 255:
+                suffix = f"/{code}"
         params: Dict[str, str] = {}
-        if status and status != "ok":
-            params["status"] = status
         if duration_ms is not None:
             params["duration_ms"] = str(max(0, int(duration_ms)))
-        if message:
-            params["msg"] = str(message)[:200]
         qs = urllib.parse.urlencode(params)
-        url = f"{self.heartbeat_base_url}/ping/{safe_token}" + (f"?{qs}" if qs else "")
+        url = f"{self.heartbeat_base_url}/ping/{safe_token}{suffix}" + (f"?{qs}" if qs else "")
+        headers = {"User-Agent": f"impulsewatch-python-sdk/{__version__}"}
+        data = b""
+        if message:
+            headers["Content-Type"] = "text/plain; charset=utf-8"
+            data = str(message)[:200].encode("utf-8")
         req = urllib.request.Request(
             url,
-            data=b"",
-            headers={"User-Agent": "impulsewatch-python-sdk/1.0.1"},
+            data=data,
+            headers=headers,
             method="POST",
         )
         self._send(req)
@@ -256,31 +266,90 @@ class ImpulseWatch:
 
     def create_maintenance_window(
         self,
-        title: str,
-        starts_at: str,
-        ends_at: str,
+        name: Optional[str] = None,
+        starts_at: str = "",
+        ends_at: str = "",
         monitor_ids: Optional[List[str]] = None,
         message: str = "",
+        *,
+        title: Optional[str] = None,
     ) -> Any:
-        return self.request(
-            "POST",
-            "/v1/maintenance-windows",
-            {
-                "title": title,
-                "starts_at": starts_at,
-                "ends_at": ends_at,
-                "monitor_ids": monitor_ids or [],
-                "message": message,
-            },
-        )
+        resolved_name = (name if name is not None else (title or "")).strip()
+        payload: Dict[str, Any] = {
+            "name": resolved_name,
+            "starts_at": starts_at,
+            "ends_at": ends_at,
+            "monitor_ids": monitor_ids or [],
+        }
+        if message:
+            payload["message"] = message
+        return self.request("POST", "/v1/maintenance-windows", payload)
 
     def delete_maintenance_window(self, window_id: str) -> Any:
         return self.request(
             "DELETE", f"/v1/maintenance-windows/{_safe_segment(window_id, 'window_id')}"
         )
 
-    def list_audit_logs(self, limit: int = 50, action: str = "") -> Any:
-        params = {"limit": str(max(1, min(200, int(limit))))}
-        if action:
-            params["action"] = action
-        return self.request("GET", f"/v1/audit-logs?{urllib.parse.urlencode(params)}")
+    def list_audit_logs(
+        self,
+        limit: int = 50,
+        category: str = "",
+        q: str = "",
+        action: str = "",
+    ) -> Any:
+        params: Dict[str, str] = {"limit": str(max(1, min(200, int(limit))))}
+        valid_categories = {"changes", "deletions", "incidents", "access", "auth"}
+        clean_cat = str(category or "").strip().lower()
+        clean_q = str(q or "").strip()
+        legacy_action = str(action or "").strip()
+        if clean_cat:
+            params["category"] = clean_cat
+        elif legacy_action and legacy_action.lower() in valid_categories:
+            params["category"] = legacy_action.lower()
+        if clean_q:
+            params["q"] = clean_q
+        elif legacy_action and legacy_action.lower() not in valid_categories:
+            params["q"] = legacy_action
+        return self.request("GET", f"/v1/audit-log?{urllib.parse.urlencode(params)}")
+
+    # --- AI Intelligence (Anomalies, Deploys, Root Cause Briefs & Setup Audits) ---
+
+    def get_intelligence_status(self) -> Any:
+        return self.request("GET", "/v1/intelligence/status")
+
+    def list_anomalies(self, status: str = "open", kind: str = "", limit: int = 50) -> Any:
+        params = {"status": status or "open", "limit": str(max(1, min(200, int(limit))))}
+        if kind:
+            params["kind"] = kind
+        return self.request("GET", f"/v1/anomalies?{urllib.parse.urlencode(params)}")
+
+    def list_briefs(
+        self,
+        *,
+        incident_id: str = "",
+        anomaly_id: str = "",
+        deploy_id: str = "",
+        limit: int = 25,
+    ) -> Any:
+        params = {"limit": str(max(1, min(100, int(limit))))}
+        if incident_id:
+            params["incident_id"] = incident_id
+        if anomaly_id:
+            params["anomaly_id"] = anomaly_id
+        if deploy_id:
+            params["deploy_id"] = deploy_id
+        return self.request("GET", f"/v1/intelligence/briefs?{urllib.parse.urlencode(params)}")
+
+    def analyze(self, payload: Optional[Dict[str, Any]] = None) -> Any:
+        body = {"trigger_source": "sdk_python"}
+        if payload:
+            body.update(payload)
+        return self.request("POST", "/v1/intelligence/analyze", body)
+
+    def record_deploy(self, payload: Dict[str, Any]) -> Any:
+        return self.request("POST", "/v1/deploys", payload)
+
+    def audit_setup(self, payload: Dict[str, Any]) -> Any:
+        body = {"trigger_source": "sdk_python"}
+        body.update(payload)
+        return self.request("POST", "/v1/intelligence/audit-setup", body)
