@@ -1,8 +1,8 @@
 # impulsewatch
 
-Official zero-dependency Python 3.9+ SDK for **ImpulseWatch** — 5-region quorum uptime monitoring, cron heartbeat decorators, maintenance windows, AI Intelligence, and signed webhook verification.
+Official zero-dependency Python 3.9+ SDK (`v1.1.0`) for **[ImpulseWatch](https://impulsewatch.io)** — the all-in-one platform uniting **5-region quorum uptime** (Post-Quantum mTLS 1.3), **Playwright Chrome synthetics**, **0-credit Live SRE Incident Diagnosis** ("What happened?" + "How to fix it"), **75-vendor Vendor Radar**, **Status Pages v2**, cron heartbeat decorators (`@watch.monitor_job`, `track_job`), maintenance windows, AI Intelligence, and signed webhook verification with **zero per-seat tax**.
 
-Docs: https://docs.impulsewatch.io/developers/sdks
+**Links:** [Homepage](https://impulsewatch.io) · [Pricing](https://impulsewatch.io/pricing) · [Docs](https://docs.impulsewatch.io) ([SDK Reference](https://docs.impulsewatch.io/developers/sdks)) · [llms.txt](https://impulsewatch.io/llms.txt)
 
 ## Install
 
