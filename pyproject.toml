@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "impulsewatch"
-version = "1.1.0"
-description = "Official zero-dependency Python 3.9+ SDK for ImpulseWatch uptime monitoring, cron heartbeats, maintenance windows, and signed webhooks."
+version = "1.2.0"
+description = "Official zero-dependency Python 3.9+ SDK for ImpulseWatch uptime monitoring, PostgreSQL/MySQL/Valkey database monitoring, Pulse AI SRE, cron heartbeats, maintenance windows, and signed webhooks."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }

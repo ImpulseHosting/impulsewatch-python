@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable, Dict, Iterator, List, Optional, TypeVar, Union
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 DEFAULT_API_BASE_URL = "https://api.impulsewatch.io"
 DEFAULT_HEARTBEAT_BASE_URL = "https://hb.impulsewatch.io"
 _SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{1,128}$")
@@ -353,3 +353,38 @@ class ImpulseWatch:
         body = {"trigger_source": "sdk_python"}
         body.update(payload)
         return self.request("POST", "/v1/intelligence/audit-setup", body)
+
+    def ask_pulse(self, payload: Dict[str, Any]) -> Any:
+        return self.request("POST", "/v1/intelligence/copilot", payload)
+
+    # --- Server Monitoring Agents (Pro+) ---
+
+    def list_agents(self) -> Any:
+        return self.request("GET", "/v1/agents")
+
+    # --- Database Monitoring (PostgreSQL, MySQL / MariaDB, Valkey / Redis) ---
+
+    def list_databases(self) -> Any:
+        return self.request("GET", "/v1/databases")
+
+    def get_database(self, database_id: str, range: str = "24h") -> Any:
+        clean_range = range if range in ("6h", "24h", "7d", "30d") else "24h"
+        return self.request("GET", f"/v1/databases/{_safe_segment(database_id, 'database_id')}?range={clean_range}")
+
+    def test_database_connection(self, payload: Dict[str, Any]) -> Any:
+        return self.request("POST", "/v1/databases/test", payload)
+
+    def create_database(self, payload: Dict[str, Any]) -> Any:
+        return self.request("POST", "/v1/databases", payload)
+
+    def update_database(self, database_id: str, payload: Dict[str, Any]) -> Any:
+        return self.request("PATCH", f"/v1/databases/{_safe_segment(database_id, 'database_id')}", payload)
+
+    def delete_database(self, database_id: str) -> Any:
+        return self.request("DELETE", f"/v1/databases/{_safe_segment(database_id, 'database_id')}")
+
+    def poll_database(self, database_id: str) -> Any:
+        return self.request("POST", f"/v1/databases/{_safe_segment(database_id, 'database_id')}/poll", {})
+
+    def run_database_command(self, database_id: str, payload: Dict[str, Any]) -> Any:
+        return self.request("POST", f"/v1/databases/{_safe_segment(database_id, 'database_id')}/psql", payload)

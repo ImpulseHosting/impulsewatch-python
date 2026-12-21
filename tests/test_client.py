@@ -143,6 +143,38 @@ class ImpulseWatchPythonSdkTests(unittest.TestCase):
         self.assertIn("/v1/audit-log?", calls[5][1])
         self.assertIn("q=monitor.created", calls[5][1])
 
+    def test_database_monitoring_and_pulse_methods(self):
+        calls = []
+
+        def fake_request(method, path, body=None):
+            calls.append((method, path, body))
+            return {"ok": True}
+
+        client = ImpulseWatch(api_key="iw_test_db")
+        client.request = fake_request
+
+        client.list_databases()
+        client.get_database("db_42", range="30d")
+        client.test_database_connection({"engine": "valkey", "dsn": "rediss://default:pw@cache.example.com:6379/0"})
+        client.create_database({"name": "Cache", "engine": "valkey", "alert_preset": "standard"})
+        client.update_database("db_42", {"alert_preset": "intermediate"})
+        client.poll_database("db_42")
+        client.run_database_command("db_42", {"command": "MEMORY DOCTOR", "read_only": True})
+        client.delete_database("db_42")
+        client.ask_pulse({"message": "Diagnose", "cache_key": "db_diag:db_42:1", "ephemeral": True})
+        client.list_agents()
+
+        self.assertEqual(calls[0], ("GET", "/v1/databases", None))
+        self.assertEqual(calls[1], ("GET", "/v1/databases/db_42?range=30d", None))
+        self.assertEqual(calls[2][1], "/v1/databases/test")
+        self.assertEqual(calls[3][1], "/v1/databases")
+        self.assertEqual(calls[4], ("PATCH", "/v1/databases/db_42", {"alert_preset": "intermediate"}))
+        self.assertEqual(calls[5], ("POST", "/v1/databases/db_42/poll", {}))
+        self.assertEqual(calls[6][1], "/v1/databases/db_42/psql")
+        self.assertEqual(calls[7], ("DELETE", "/v1/databases/db_42", None))
+        self.assertEqual(calls[8][1], "/v1/intelligence/copilot")
+        self.assertEqual(calls[9], ("GET", "/v1/agents", None))
+
 
 if __name__ == "__main__":
     unittest.main()
