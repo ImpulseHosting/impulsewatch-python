@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable, Dict, Iterator, List, Optional, TypeVar, Union
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 DEFAULT_API_BASE_URL = "https://api.impulsewatch.io"
 DEFAULT_HEARTBEAT_BASE_URL = "https://hb.impulsewatch.io"
 _SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{1,128}$")
@@ -230,6 +230,9 @@ class ImpulseWatch:
             "GET", f"/v1/dashboard/overview?range={urllib.parse.quote(range_window)}"
         )
 
+    def list_locations(self) -> Any:
+        return self.request("GET", "/v1/locations")
+
     def list_monitors(self) -> Any:
         return self.request("GET", "/v1/monitors")
 
@@ -239,15 +242,38 @@ class ImpulseWatch:
     def create_monitor(self, payload: Dict[str, Any]) -> Any:
         return self.request("POST", "/v1/monitors", payload)
 
+    def update_monitor(self, monitor_id: str, payload: Dict[str, Any]) -> Any:
+        return self.request("PATCH", f"/v1/monitors/{_safe_segment(monitor_id, 'monitor_id')}", payload)
+
+    def delete_monitor(self, monitor_id: str) -> Any:
+        return self.request("DELETE", f"/v1/monitors/{_safe_segment(monitor_id, 'monitor_id')}")
+
     def pause_monitor(self, monitor_id: str) -> Any:
         return self.request("POST", f"/v1/monitors/{_safe_segment(monitor_id, 'monitor_id')}/pause", {})
 
     def resume_monitor(self, monitor_id: str) -> Any:
         return self.request("POST", f"/v1/monitors/{_safe_segment(monitor_id, 'monitor_id')}/resume", {})
 
+    def test_monitor(self, monitor_id: str) -> Any:
+        return self.request("POST", f"/v1/monitors/{_safe_segment(monitor_id, 'monitor_id')}/test", {})
+
+    def get_monitor_metrics(self, monitor_id: str, range_window: str = "24h") -> Any:
+        return self.request(
+            "GET",
+            f"/v1/monitors/{_safe_segment(monitor_id, 'monitor_id')}/metrics?range={urllib.parse.quote(range_window)}",
+        )
+
+    def get_monitor_sla(self, monitor_id: str) -> Any:
+        return self.request("GET", f"/v1/monitors/{_safe_segment(monitor_id, 'monitor_id')}/sla")
+
     def list_incidents(self, limit: int = 25) -> Any:
         clamped = max(1, min(200, int(limit)))
         return self.request("GET", f"/v1/incidents?limit={clamped}")
+
+    def diagnose_incident(self, incident_id: str) -> Any:
+        return self.request(
+            "GET", f"/v1/incidents/{_safe_segment(incident_id, 'incident_id')}/diagnose"
+        )
 
     def acknowledge_incident(self, incident_id: str, note: str = "") -> Any:
         body = {"note": note} if note else {}
@@ -255,8 +281,14 @@ class ImpulseWatch:
             "POST", f"/v1/incidents/{_safe_segment(incident_id, 'incident_id')}/acknowledge", body
         )
 
+    def list_alert_channels(self) -> Any:
+        return self.request("GET", "/v1/alert-channels")
+
     def list_escalation_policies(self) -> Any:
         return self.request("GET", "/v1/escalation-policies")
+
+    def list_scheduled_reports(self) -> Any:
+        return self.request("GET", "/v1/scheduled-reports")
 
     def list_status_pages(self) -> Any:
         return self.request("GET", "/v1/status-pages")
@@ -388,3 +420,68 @@ class ImpulseWatch:
 
     def run_database_command(self, database_id: str, payload: Dict[str, Any]) -> Any:
         return self.request("POST", f"/v1/databases/{_safe_segment(database_id, 'database_id')}/psql", payload)
+
+    # --- Vendor Radar (75/75 Live-Verified External Dependencies) ---
+
+    def list_vendor_catalog(self) -> Any:
+        return self.request("GET", "/v1/vendor-radar/catalog")
+
+    def list_vendor_monitors(self) -> Any:
+        return self.request("GET", "/v1/vendor-radar/monitors")
+
+    def create_vendor_monitor(self, payload: Dict[str, Any]) -> Any:
+        return self.request("POST", "/v1/vendor-radar/monitors", payload)
+
+    def delete_vendor_monitor(self, vendor_monitor_id: str) -> Any:
+        return self.request(
+            "DELETE", f"/v1/vendor-radar/monitors/{_safe_segment(vendor_monitor_id, 'vendor_monitor_id')}"
+        )
+
+    def list_vendor_events(self, limit: int = 25) -> Any:
+        clamped = max(1, min(200, int(limit)))
+        return self.request("GET", f"/v1/vendor-radar/events?limit={clamped}")
+
+    def get_vendor_suggestions(self) -> Any:
+        return self.request("GET", "/v1/vendor-radar/suggestions")
+
+    def list_vendor_early_warnings(self) -> Any:
+        return self.request("GET", "/v1/vendor-radar/early-warnings")
+
+    # --- Chrome Synthetics (Playwright Headless Chromium) ---
+
+    def list_synthetics(self) -> Any:
+        return self.request("GET", "/v1/synthetics")
+
+    def create_synthetic(self, payload: Dict[str, Any]) -> Any:
+        return self.request("POST", "/v1/synthetics", payload)
+
+    def list_synthetic_runs(self, limit: int = 25) -> Any:
+        clamped = max(1, min(100, int(limit)))
+        return self.request("GET", f"/v1/synthetics/runs?limit={clamped}")
+
+    def trigger_synthetic_run(self, synthetic_id: str) -> Any:
+        return self.request(
+            "POST", f"/v1/synthetics/{_safe_segment(synthetic_id, 'synthetic_id')}/run", {}
+        )
+
+    # --- Cookie-Free Real User Monitoring (RUM) ---
+
+    def list_rum_sites(self) -> Any:
+        return self.request("GET", "/v1/rum/sites")
+
+    def get_rum_summary(self, site_id: str, range_window: str = "7d") -> Any:
+        return self.request(
+            "GET",
+            f"/v1/rum/sites/{_safe_segment(site_id, 'site_id')}/summary?range={urllib.parse.quote(range_window)}",
+        )
+
+    # --- Monitor Groups ---
+
+    def list_groups(self) -> Any:
+        return self.request("GET", "/v1/groups")
+
+    def create_group(self, payload: Dict[str, Any]) -> Any:
+        return self.request("POST", "/v1/groups", payload)
+
+    def delete_group(self, group_id: str) -> Any:
+        return self.request("DELETE", f"/v1/groups/{_safe_segment(group_id, 'group_id')}")
